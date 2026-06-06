@@ -97,11 +97,21 @@ def train(
     seed=42,
     curriculum=True,
     checkpoint_interval=50,
+    checkpoint_dir="",
     metrics_csv_path="",
 ):
 
-    os.makedirs(os.path.dirname(model_path), exist_ok=True)
+    model_dir = os.path.dirname(model_path)
+    if model_dir:
+        os.makedirs(model_dir, exist_ok=True)
     set_global_seed(seed)
+
+    model_base_name = os.path.splitext(os.path.basename(model_path))[0]
+    resolved_checkpoint_dir = ""
+    if checkpoint_interval > 0:
+        resolved_checkpoint_dir = checkpoint_dir or os.path.join(model_dir or ".", "checkpoints")
+        os.makedirs(resolved_checkpoint_dir, exist_ok=True)
+
     if metrics_csv_path:
         metrics_dir = os.path.dirname(metrics_csv_path)
         if metrics_dir:
@@ -255,8 +265,13 @@ def train(
                 f"eps={eps:.3f} steps={step_counter}"
             )
 
-        if checkpoint_interval > 0 and ep % checkpoint_interval == 0:
+        if checkpoint_interval > 0 and (ep + 1) % checkpoint_interval == 0:
             torch.save(net.state_dict(), model_path)
+            checkpoint_path = os.path.join(
+                resolved_checkpoint_dir,
+                f"{model_base_name}_ep{ep + 1:05d}.pt",
+            )
+            torch.save(net.state_dict(), checkpoint_path)
 
     torch.save(net.state_dict(), model_path)
     print(f"Training finished. Map usage: {map_usage}")
@@ -284,6 +299,12 @@ if __name__ == "__main__":
         help="Save model every N episodes. Set 0 to disable intermediate saves.",
     )
     parser.add_argument(
+        "--checkpoint-dir",
+        type=str,
+        default="",
+        help="Optional directory for named checkpoints (default: <model_dir>/checkpoints).",
+    )
+    parser.add_argument(
         "--metrics-csv",
         type=str,
         default="",
@@ -309,5 +330,6 @@ if __name__ == "__main__":
         seed=args.seed,
         curriculum=not args.no_curriculum,
         checkpoint_interval=args.checkpoint_interval,
+        checkpoint_dir=args.checkpoint_dir,
         metrics_csv_path=args.metrics_csv,
     )

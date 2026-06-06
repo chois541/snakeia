@@ -49,5 +49,10 @@ Thumbs.db
 
 # RL training artifacts
 checkpoints/
+models/checkpoints/
+models/checkpoints_uniform/
 runs/
 tensorboard/
+logs/train_*.csv
+logs/checkpoint_comparison_*.csv
+logs/smoke_train*.csv

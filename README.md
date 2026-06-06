@@ -60,6 +60,7 @@ snake-ai/
 │   └── snake.py
 │
 ├── benchmark.py
+├── compare_checkpoints.py
 ├── check_model.py
 ├── evaluate_rl.py
 ├── main.py
@@ -178,20 +179,16 @@ This benchmark is reproducible and compares all selected agents under the same m
 Train on multiple maps with curriculum:
 
 ```bash
-python train_rl.py --episodes 1000 --maps empty,obstacles,random --seed 42 --metrics-csv logs/train_curriculum.csv
+python train_rl.py --episodes 1500 --maps empty,obstacles,random --seed 42 --checkpoint-interval 100 --checkpoint-dir models/checkpoints --metrics-csv logs/train_curriculum.csv
 ```
 
 Disable curriculum and sample maps uniformly:
 
 ```bash
-python train_rl.py --episodes 1000 --maps empty,obstacles,random --no-curriculum --metrics-csv logs/train_uniform.csv
+python train_rl.py --episodes 1500 --maps empty,obstacles,random --seed 42 --no-curriculum --checkpoint-interval 100 --checkpoint-dir models/checkpoints_uniform --metrics-csv logs/train_uniform.csv
 ```
 
-Save checkpoints every 100 episodes:
-
-```bash
-python train_rl.py --episodes 1000 --maps empty,obstacles,random --checkpoint-interval 100
-```
+Per-episode metrics are exported to CSV, and checkpoints are saved automatically using names like `dqn_ep00100.pt`.
 
 Evaluate trained model:
 
@@ -199,13 +196,37 @@ Evaluate trained model:
 python evaluate_rl.py --episodes 100 --map random --model-path models/dqn.pt
 ```
 
+Compare curriculum checkpoints vs BFS (exports CSV + plot):
+
+```bash
+python compare_checkpoints.py --checkpoint-dir models/checkpoints --latest-model models/dqn.pt --episodes 60 --map random --seed 123 --output-csv logs/checkpoint_comparison_curriculum.csv --output-plot logs/checkpoint_comparison_curriculum.png
+```
+
+Compare uniform checkpoints vs BFS (exports CSV + plot):
+
+```bash
+python compare_checkpoints.py --checkpoint-dir models/checkpoints_uniform --latest-model models/dqn.pt --episodes 60 --map random --seed 123 --output-csv logs/checkpoint_comparison_uniform.csv --output-plot logs/checkpoint_comparison_uniform.png
+```
+
+Expected artifacts after training/evaluation runs:
+
+- logs/train_curriculum.csv
+- logs/train_uniform.csv
+- logs/checkpoint_comparison_curriculum.csv
+- logs/checkpoint_comparison_curriculum.png
+- logs/checkpoint_comparison_uniform.csv
+- logs/checkpoint_comparison_uniform.png
+- models/checkpoints/dqn_epXXXXX.pt
+- models/checkpoints_uniform/dqn_epXXXXX.pt
+
 ---
 
 # Current Status
 
 - BFS works well on random maps and provides stable baseline behavior.
 - RL (DQN) is integrated in gameplay and evaluation scripts.
-- Current RL baseline performs strongly on empty maps and can be improved further for random-map generalization.
+- Training is reproducible with fixed seeds and supports both curriculum and uniform multi-map schedules.
+- Checkpoint comparison against BFS is automated through CSV/PNG exports.
 
 ---
 
