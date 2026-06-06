@@ -1,5 +1,6 @@
 import os
 import random
+import csv
 import torch
 import torch.nn as nn
 import torch.optim as optim
@@ -95,10 +96,29 @@ def train(
     maps=("empty", "obstacles", "random"),
     seed=42,
     curriculum=True,
+    checkpoint_interval=50,
+    metrics_csv_path="",
 ):
 
     os.makedirs(os.path.dirname(model_path), exist_ok=True)
     set_global_seed(seed)
+    if metrics_csv_path:
+        metrics_dir = os.path.dirname(metrics_csv_path)
+        if metrics_dir:
+            os.makedirs(metrics_dir, exist_ok=True)
+        with open(metrics_csv_path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(
+                [
+                    "episode",
+                    "map",
+                    "score",
+                    "total_reward",
+                    "episode_steps",
+                    "epsilon",
+                    "global_steps",
+                ]
+            )
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     net = DQN().to(device)
@@ -210,6 +230,21 @@ def train(
 
         eps = max(eps_end, eps * eps_decay)
 
+        if metrics_csv_path:
+            with open(metrics_csv_path, "a", newline="", encoding="utf-8") as f:
+                writer = csv.writer(f)
+                writer.writerow(
+                    [
+                        ep,
+                        map_name,
+                        env.score,
+                        round(total_reward, 6),
+                        episode_steps,
+                        round(eps, 6),
+                        step_counter,
+                    ]
+                )
+
         # update target network based on total steps
         if step_counter and step_counter % update_target_every_steps == 0:
             target.load_state_dict(net.state_dict())
@@ -220,7 +255,7 @@ def train(
                 f"eps={eps:.3f} steps={step_counter}"
             )
 
-        if ep % 50 == 0:
+        if checkpoint_interval > 0 and ep % checkpoint_interval == 0:
             torch.save(net.state_dict(), model_path)
 
     torch.save(net.state_dict(), model_path)
@@ -243,6 +278,18 @@ if __name__ == "__main__":
     )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
+        "--checkpoint-interval",
+        type=int,
+        default=50,
+        help="Save model every N episodes. Set 0 to disable intermediate saves.",
+    )
+    parser.add_argument(
+        "--metrics-csv",
+        type=str,
+        default="",
+        help="Optional CSV path to store episode metrics.",
+    )
+    parser.add_argument(
         "--no-curriculum",
         action="store_true",
         help="Disable curriculum and sample maps uniformly",
@@ -261,4 +308,6 @@ if __name__ == "__main__":
         maps=selected_maps,
         seed=args.seed,
         curriculum=not args.no_curriculum,
+        checkpoint_interval=args.checkpoint_interval,
+        metrics_csv_path=args.metrics_csv,
     )

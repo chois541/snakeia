@@ -1,0 +1,4 @@
+episode,map,score,total_reward,episode_steps,epsilon,global_steps
+0,random,0,-2.096,3,0.995,3
+1,random,0,-3.012,24,0.990025,27
+2,random,0,-2.022,2,0.985075,29

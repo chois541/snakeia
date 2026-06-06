@@ -178,13 +178,19 @@ This benchmark is reproducible and compares all selected agents under the same m
 Train on multiple maps with curriculum:
 
 ```bash
-python train_rl.py --episodes 1000 --maps empty,obstacles,random --seed 42
+python train_rl.py --episodes 1000 --maps empty,obstacles,random --seed 42 --metrics-csv logs/train_curriculum.csv
 ```
 
 Disable curriculum and sample maps uniformly:
 
 ```bash
-python train_rl.py --episodes 1000 --maps empty,obstacles,random --no-curriculum
+python train_rl.py --episodes 1000 --maps empty,obstacles,random --no-curriculum --metrics-csv logs/train_uniform.csv
+```
+
+Save checkpoints every 100 episodes:
+
+```bash
+python train_rl.py --episodes 1000 --maps empty,obstacles,random --checkpoint-interval 100
 ```
 
 Evaluate trained model:
