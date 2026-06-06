@@ -51,6 +51,7 @@ Thumbs.db
 checkpoints/
 models/checkpoints/
 models/checkpoints_uniform/
+*.pt
 runs/
 tensorboard/
 logs/train_*.csv
