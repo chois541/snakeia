@@ -5,8 +5,13 @@ import torch.nn as nn
 import torch.optim as optim
 import numpy as np
 from collections import deque
-from tqdm import trange
 import argparse
+
+try:
+    from tqdm import trange
+except ImportError:
+    def trange(total, desc=None):
+        return range(total)
 
 from game.environment import Environment
 from models.dqn_model import DQN
@@ -39,6 +44,43 @@ def state_from_env(env):
     return np.array([float(x) for x in s], dtype=np.float32)
 
 
+def set_global_seed(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+
+def parse_maps(raw_value):
+    maps = [part.strip() for part in raw_value.split(",") if part.strip()]
+    valid = {"empty", "obstacles", "random"}
+    invalid = [name for name in maps if name not in valid]
+    if invalid:
+        raise ValueError(f"Invalid map names: {invalid}. Valid maps: {sorted(valid)}")
+    if not maps:
+        raise ValueError("At least one map name is required in --maps")
+    return maps
+
+
+def choose_map_name(episode_idx, total_episodes, maps, use_curriculum):
+    if not use_curriculum:
+        return random.choice(maps)
+
+    # If all three maps are available, progressively increase difficulty.
+    if all(name in maps for name in ("empty", "obstacles", "random")):
+        progress = (episode_idx + 1) / max(1, total_episodes)
+        if progress < 0.4:
+            weighted = ["empty"] * 7 + ["obstacles"] * 2 + ["random"]
+        elif progress < 0.75:
+            weighted = ["empty"] * 2 + ["obstacles"] * 5 + ["random"] * 3
+        else:
+            weighted = ["empty"] + ["obstacles"] * 3 + ["random"] * 6
+        return random.choice(weighted)
+
+    return random.choice(maps)
+
+
 def train(
     episodes=500,
     lr=1e-3,
@@ -50,9 +92,13 @@ def train(
     model_path="models/dqn.pt",
     update_target_steps=1000,
     log_interval=50,
+    maps=("empty", "obstacles", "random"),
+    seed=42,
+    curriculum=True,
 ):
 
     os.makedirs(os.path.dirname(model_path), exist_ok=True)
+    set_global_seed(seed)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     net = DQN().to(device)
@@ -68,9 +114,12 @@ def train(
     update_target_every_steps = update_target_steps
     step_counter = 0
     max_steps_per_episode = 2000
+    map_usage = {name: 0 for name in maps}
 
     for ep in trange(episodes, desc="Episodes"):
-        env = Environment("empty")
+        map_name = choose_map_name(ep, episodes, list(maps), curriculum)
+        map_usage[map_name] = map_usage.get(map_name, 0) + 1
+        env = Environment(map_name)
         state = state_from_env(env)
         total_reward = 0
         episode_steps = 0
@@ -166,12 +215,16 @@ def train(
             target.load_state_dict(net.state_dict())
 
         if ep % log_interval == 0:
-            print(f"Episode {ep}: total_reward={total_reward:.2f} eps={eps:.3f} steps={step_counter}")
+            print(
+                f"Episode {ep}: map={map_name} total_reward={total_reward:.2f} "
+                f"eps={eps:.3f} steps={step_counter}"
+            )
 
         if ep % 50 == 0:
             torch.save(net.state_dict(), model_path)
 
     torch.save(net.state_dict(), model_path)
+    print(f"Training finished. Map usage: {map_usage}")
 
 
 if __name__ == "__main__":
@@ -182,7 +235,21 @@ if __name__ == "__main__":
     parser.add_argument("--model-path", type=str, default="models/dqn.pt")
     parser.add_argument("--update-target-steps", type=int, default=1000)
     parser.add_argument("--log-interval", type=int, default=50)
+    parser.add_argument(
+        "--maps",
+        type=str,
+        default="empty,obstacles,random",
+        help="Comma-separated map names. Options: empty, obstacles, random",
+    )
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--no-curriculum",
+        action="store_true",
+        help="Disable curriculum and sample maps uniformly",
+    )
     args = parser.parse_args()
+
+    selected_maps = parse_maps(args.maps)
 
     train(
         episodes=args.episodes,
@@ -191,4 +258,7 @@ if __name__ == "__main__":
         model_path=args.model_path,
         update_target_steps=args.update_target_steps,
         log_interval=args.log_interval,
+        maps=selected_maps,
+        seed=args.seed,
+        curriculum=not args.no_curriculum,
     )

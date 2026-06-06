@@ -14,14 +14,12 @@ ACTIONS = [
 
 def evaluate(agent, episodes=100, map_name="empty"):
     scores = []
-    steps = []
     for ep in range(episodes):
         env = Environment(map_name)
         while not env.game_over:
             action = agent.get_action(env)
             env.step(action)
         scores.append(env.score)
-        steps.append(env.snake)
     return scores
 
 

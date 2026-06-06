@@ -8,7 +8,7 @@ The project evolved from a simple Snake implementation into a flexible environme
 - Graph search algorithms
 - Benchmarking
 - Random map generation
-- Reinforcement Learning (future work)
+- Reinforcement Learning (DQN)
 
 ---
 
@@ -18,8 +18,8 @@ The project evolved from a simple Snake implementation into a flexible environme
 
 - Human Agent
 - Simple Agent
-- BFS Agent
-- Safe BFS Agent (tail-aware pathfinding)
+- BFS Agent (tail-aware safe path fallback)
+- RL Agent (trained DQN model)
 
 ## Maps
 
@@ -47,6 +47,7 @@ snake-ai/
 │   ├── agent_factory.py
 │   ├── bfs_agent.py
 │   ├── human_agent.py
+│   ├── rl_agent.py
 │   └── simple_agent.py
 │
 ├── game/
@@ -59,8 +60,14 @@ snake-ai/
 │   └── snake.py
 │
 ├── benchmark.py
+├── check_model.py
+├── evaluate_rl.py
 ├── main.py
 ├── menu.py
+├── train_rl.py
+├── models/
+│   ├── dqn_model.py
+│   └── dqn.pt
 └── requirements.txt
 ```
 
@@ -117,6 +124,7 @@ Choose Agent
 1 Human
 2 Simple
 3 BFS
+4 RL (trained model)
 
 Choose Map
 
@@ -158,38 +166,40 @@ LEFT SHIFT
 Run:
 
 ```bash
-python benchmark.py
+python benchmark.py --agents bfs,simple,rl --maps empty,obstacles,random --games 20 --seed 123
 ```
 
-Example output:
+This benchmark is reproducible and compares all selected agents under the same map and seed setup.
 
-```text
-Game 1 | Score: 46 | Steps: 953
+---
 
-Game 2 | Score: 110 | Steps: 2715
+# Train RL (DQN)
 
-===== RESULTS =====
+Train on multiple maps with curriculum:
 
-Average Score: 50.4
+```bash
+python train_rl.py --episodes 1000 --maps empty,obstacles,random --seed 42
+```
 
-Max Score: 110
+Disable curriculum and sample maps uniformly:
 
-Min Score: 2
+```bash
+python train_rl.py --episodes 1000 --maps empty,obstacles,random --no-curriculum
+```
+
+Evaluate trained model:
+
+```bash
+python evaluate_rl.py --episodes 100 --map random --model-path models/dqn.pt
 ```
 
 ---
 
-# Current Results
+# Current Status
 
-Safe BFS on Random Maps:
-
-```text
-Average Score ≈ 50
-
-Maximum Score >100
-
-Supports random environments
-```
+- BFS works well on random maps and provides stable baseline behavior.
+- RL (DQN) is integrated in gameplay and evaluation scripts.
+- Current RL baseline performs strongly on empty maps and can be improved further for random-map generalization.
 
 ---
 
@@ -199,3 +209,4 @@ Supports random environments
 - Python
 - Pygame
 - Graph Search Algorithms (BFS)
+- PyTorch (DQN)
